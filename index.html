@@ -42,7 +42,7 @@ textarea{min-height:64px;resize:vertical}
 .hint{color:var(--mu);font-size:.85rem}
 @media print{header,nav,.noprint{display:none!important}#doc{border:0;padding:0}body{padding:0}}
 </style></head><body>
-<header><h1>Audi<b>arg</b></h1><small>Auditoría ISO 9001 · 14001 · 45001 · by Sergurhig</small></header>
+<header><h1>Audi<b>arg</b></h1><small>Auditoría ISO 9001 · 14001 · 45001</small></header>
 <main id="m"></main>
 <nav><button data-t="u">Auditorías</button><button data-t="e">Empresa</button><button data-t="c">Checklist</button><button data-t="r">Informe</button></nav>
 <script>
@@ -83,11 +83,13 @@ const ST=[["C","✓ Conforme"],["O","◐ Observación"],["M","▲ NC menor"],["N
 const NM={Q:"ISO 9001 Calidad",A:"ISO 14001 Ambiente",S:"ISO 45001 Seguridad"};
 const newA=()=>({id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),co:{name:"",sector:"",scope:"",auditor:"",date:""},std:{Q:1,A:1,S:1},a:{},rep:""});
 let DB={list:[],cur:""},tab="u",S;
+try{if(localStorage.getItem("audiarg_reset_b")!="1"){localStorage.removeItem("audiarg2");localStorage.removeItem("audiarg");localStorage.setItem("audiarg_reset_b","1")}}catch(e){}
 try{const r=localStorage.getItem("audiarg2");if(r)DB=JSON.parse(r);else{const o=localStorage.getItem("audiarg");if(o)DB.list=[Object.assign(newA(),JSON.parse(o))]}}catch(e){}
 if(!DB.list||!DB.list.length)DB.list=[newA()];
 const pick=id=>{S=DB.list.find(x=>x.id==id)||DB.list[0];DB.cur=S.id};pick(DB.cur);
 const save=()=>{try{localStorage.setItem("audiarg2",JSON.stringify(DB));return true}catch(e){return false}};
 const shrink=f=>new Promise(res=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,800/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);res(c.toDataURL("image/jpeg",.6))};im.src=r.result};r.readAsDataURL(f)});
+const fin=()=>{if(confirm("¿Ya guardaste el informe? Se va a BORRAR esta auditoría de este dispositivo (datos, fotos y logo). No se puede deshacer.")){DB.list=DB.list.filter(x=>x.id!=S.id);if(!DB.list.length)DB.list=[newA()];pick(DB.list[0].id);save();tab="u";view()}};
 const dlp=async()=>{try{return window.claude?await claude.use("downloads"):null}catch(e){return null}};
 const fn=()=>(S.co.name||"auditoria").replace(/[^a-z0-9]+/gi,"-").toLowerCase();
 const sv=async(name,data)=>{const d=await dlp();if(d){try{await d.save({filename:name,data})}catch(e){}return}try{const bl=new Blob([data],{type:"application/octet-stream"}),k=document.createElement("a");k.href=URL.createObjectURL(bl);k.download=name;document.body.appendChild(k);k.click();k.remove()}catch(e){alert("No se pudo descargar. Usá Imprimir / guardar PDF.")}};
@@ -142,12 +144,13 @@ function view(){
   ac("[data-at]","t");ac("[data-ar]","r");ac("[data-af]","f");ac("[data-ae]","e");
  }
  if(tab=="r"){
-  m.innerHTML=`<h2>Informe</h2><p class="hint">Es un borrador: tocá cualquier texto para editarlo. Se guarda solo.</p>
-  <div class="noprint"><button class="btn" id="gen">Generar borrador</button><button class="btn or" id="pr">Imprimir / guardar PDF</button><button class="btn gh" id="dl">Descargar informe</button></div>
+  m.innerHTML=`<h2>Informe</h2><p class="hint">Es un borrador: tocá cualquier texto para editarlo. Cuando termines, guardá el informe y tocá «Finalizar y borrar datos»: la auditoría se elimina de este dispositivo.</p>
+  <div class="noprint"><button class="btn" id="gen">Generar borrador</button><button class="btn or" id="pr">Imprimir / guardar PDF</button><button class="btn gh" id="dl">Descargar informe</button><button class="btn gh" id="fi">Finalizar y borrar datos</button></div>
   <div id="doc" contenteditable="true">${S.rep||"<p class='hint'>Completá el checklist y tocá «Generar borrador».</p>"}</div>`;
   $("#doc").oninput=()=>{S.rep=$("#doc").innerHTML;save()};
   $("#gen").onclick=()=>{if(S.rep&&!confirm("Esto reemplaza el informe actual. ¿Continuar?"))return;S.rep=build();save();view()};
-  $("#dl").onclick=()=>sv("informe-"+fn()+".html","<!DOCTYPE html><html lang=es><head><meta charset=utf-8><title>Informe de auditoría</title></head><body style=\"font-family:Arial,sans-serif;max-width:800px;margin:auto;padding:20px\">"+$("#doc").innerHTML+"</body></html>");
+  $("#dl").onclick=async()=>{await sv("informe-"+fn()+".html","<!DOCTYPE html><html lang=es><head><meta charset=utf-8><title>Informe de auditoría</title></head><body style=\"font-family:Arial,sans-serif;max-width:800px;margin:auto;padding:20px\">"+$("#doc").innerHTML+"</body></html>");setTimeout(fin,500)};
+  $("#fi").onclick=fin;
   $("#pr").onclick=()=>{try{window.print()}catch(e){alert("Usá la opción de imprimir de tu navegador.")}};
  }
 }
@@ -157,14 +160,14 @@ function build(){const c=S.co,L=act();
  const lab=Object.fromEntries(ST);
  const res=Object.keys(NM).filter(k=>S.std[k]).map(k=>{const s=score(k);return`<tr><td>${NM[k]}</td><td>${s.ok}/${s.ev}</td><td>${s.p}%</td></tr>`}).join("");
  return`${c.logo?`<img src="${c.logo}" alt="Logo" style="max-height:70px">`:""}
- <p style="border-top:4px solid #2f7d4f;padding-top:6px;font-size:.85rem;color:#5d676b">Sergurhig · Servicio Integral de Seguridad e Higiene</p><h1 style="font-size:1.3rem">Informe de auditoría</h1>
+ <h1 style="font-size:1.3rem">Informe de auditoría</h1>
  <p><b>Empresa:</b> ${esc(c.name)}<br><b>Proceso / sector:</b> ${esc(c.sector)}<br><b>Auditor:</b> ${esc(c.auditor)}<br><b>Fecha:</b> ${esc(c.date)}</p>
  <h2>1. Objetivo y alcance</h2><p>Verificar la conformidad del sistema de gestión con ${Object.keys(NM).filter(k=>S.std[k]).map(k=>NM[k]).join(", ")}. Alcance: ${esc(c.scope)||"(completar)"}.</p>
  <h2>2. Resumen de resultados</h2><table><tr><th>Norma</th><th>Conformes / evaluados</th><th>Cumplimiento</th></tr>${res}</table>
  <h2>3. Hallazgos</h2>${f.length?`<table><tr><th>Cláusula</th><th>Clasificación</th><th>Descripción y evidencia</th><th>Acción propuesta</th></tr>${f.map(o=>{const a=S.a[o.i],ac=a.ac||{};return`<tr><td>${o.q[0]}</td><td>${lab[a.s]}</td><td>${esc(o.q[1])}<br><i>${esc(a.n)||"Sin evidencia registrada"}</i>${(a.p||[]).map(u=>`<br><img src="${u}" style="max-width:220px;margin-top:6px" alt="Evidencia">`).join("")}</td><td>${ac.t?esc(ac.t):"(definir)"}<br><small>${esc(ac.r||"")} ${ac.f||""} · ${ac.e||"Pendiente"}</small></td></tr>`}).join("")}</table>`:"<p>No se registraron hallazgos.</p>"}
  <h2>4. Puntos sin evaluar</h2><p>${pend.length?pend.map(o=>o.q[0]).join(", "):"Todos los puntos fueron evaluados."}</p>
  <h2>5. Conclusiones</h2><p>(Redactar conclusiones del auditor.)</p>
- <div class="sign"><div>Auditor<br>${esc(c.auditor)}</div><div>Responsable de la empresa</div></div><p style="font-size:.75rem;color:#5d676b;margin-top:28px">Borrador generado con Audiarg by Sergurhig, sujeto a revisión y firma del auditor.</p>`}
+ <div class="sign"><div>Auditor<br>${esc(c.auditor)}</div><div>Responsable de la empresa</div></div><p style="font-size:.75rem;color:#5d676b;margin-top:28px">Borrador generado con Audiarg, sujeto a revisión y firma del auditor.</p>`}
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{tab=b.dataset.t;scrollTo(0,0);view()});
 view();
 </script></body></html>
